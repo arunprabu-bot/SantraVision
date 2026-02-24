@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S E N T R A // V I S I O N</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* CYBERPALETTE */
+            --void-bg: #030407;
+            --glass-panel: rgba(10, 15, 25, 0.65);
+            --glass-border: rgba(0, 243, 255, 0.15);
+            --neon-cyan: #00f3ff;
+            --neon-teal: #00ffe7;
+            --neon-alert: #ff2a6d;
+            --neon-warn: #fbff00;
+            --neon-success: #05ff00;
+            
+            --hud-font: 'JetBrains Mono', monospace;
+            --ui-font: 'Inter', sans-serif;
+            --header-font: 'Orbitron', sans-serif;
+
+            --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+        
+        body {
+            margin: 0;
+            height: 100vh;
+            background-color: var(--void-bg);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(0, 243, 255, 0.05) 0%, transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(255, 42, 109, 0.03) 0%, transparent 25%);
+            color: #cee;
+            font-family: var(--ui-font);
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* ─── GRID LAYOUT ────────────────────────────────────────────── */
+        .main-interface {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            grid-template-rows: 60px 1fr 40px;
+            width: 100%;
+            height: 100%;
+            gap: 0px;
+        }
+
+        /* ─── HEADER ─────────────────────────────────────────────────── */
+        .hud-header {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            border-bottom: 1px solid var(--glass-border);
+            background: rgba(3, 4, 7, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .brand-lockup {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 32px;
+            height: 32px;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 4px;
+            display: grid;
+            place-items: center;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+            position: relative;
+        }
+        
+        .brand-logo::after {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: var(--neon-cyan);
+            border-radius: 50%;
+        }
+
+        .brand-text {
+            font-family: var(--header-font);
+            font-weight: 700;
+            font-size: 20px;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #fff, var(--neon-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+        }
+
+        .sys-status {
+            display: flex;
+            gap: 24px;
+            font-family: var(--hud-font);
+            font-size: 11px;
+            color: rgba(204, 238, 238, 0.6);
+        }
+
+        .status-item { display: flex; align-items: center; gap: 8px; }
+        .status-dot {
+            width: 6px; 
+            height: 6px; 
+            border-radius: 50%; 
+            background: #333;
+            box-shadow: 0 0 0 2px rgba(255,255,255,0.1);
+        }
+        .status-dot.active { background: var(--neon-success); box-shadow: 0 0 8px var(--neon-success); }
+        .status-dot.warning { background: var(--neon-warn); box-shadow: 0 0 8px var(--neon-warn); }
+
+        /* ─── VIEWPORT (LEFT) ────────────────────────────────────────── */
+        .viewport-container {
+            grid-column: 1;
+            grid-row: 2;
+            position: relative;
+            margin: 24px;
+            border-radius: 8px;
+            border: 1px solid var(--glass-border);
+            background: #000;
+            box-shadow: 0 0 40px rgba(0,0,0,0.5);
+            overflow: hidden;
+            display: flex; /* Center placeholder */
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* HUD Corners */
+        .corner-bracket {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--neon-cyan);
+            opacity: 0.5;
+            transition: all 0.3s;
+            pointer-events: none;
+        }
+        .cb-tl { top: 16px; left: 16px; border-right: none; border-bottom: none; }
+        .cb-tr { top: 16px; right: 16px; border-left: none; border-bottom: none; }
+        .cb-bl { bottom: 16px; left: 16px; border-right: none; border-top: none; }
+        .cb-br { bottom: 16px; right: 16px; border-left: none; border-top: none; }
+
+        /* Video Elements */
+        #videoStream, #vCanvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        
+        #vCanvas { display: none; } /* Hidden initially */
+
+        /* Upload Zone Overlay */
+        #uploadZone {
+            position: absolute;
+            inset: 0;
+            display: none; /* Flex when active */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            border: 2px dashed rgba(255,255,255,0.1);
+            z-index: 20;
+            color: rgba(255,255,255,0.5);
+            font-family: var(--header-font);
+            letter-spacing: 1px;
+            gap: 16px;
+        }
+        #uploadZone.active-mode { display: flex; }
+        #uploadZone.drag-over { background: rgba(0, 243, 255, 0.1); border-color: var(--neon-cyan); color: #fff; }
+
+        /* Overlays (Badges, Focus Ring) */
+        .live-badge {
+            position: absolute;
+            top: 24px;
+            left: 32px;
+            background: rgba(255, 42, 109, 0.2);
+            border: 1px solid var(--neon-alert);
+            color: var(--neon-alert);
+            padding: 4px 8px;
+            font-family: var(--hud-font);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            opacity: 0; /* Hidden by default */
+            transition: opacity 0.3s;
+        }
+        .live-badge::before { content: ''; width: 6px; height: 6px; background: var(--neon-alert); border-radius: 50%; box-shadow: 0 0 5px var(--neon-alert); }
+        .show-rec { opacity: 1; }
+
+        .focus-ring {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border: 2px solid var(--neon-warn);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+            pointer-events: none;
+            box-shadow: 0 0 10px var(--neon-warn), inset 0 0 10px var(--neon-warn);
+        }
+        
+        /* ─── CONTROL PANEL (RIGHT) ──────────────────────────────────── */
+        .control-panel {
+            grid-column: 2;
+            grid-row: 2 / -1;
+            background: rgba(5, 8, 12, 0.85);
+            border-left: 1px solid var(--glass-border);
+            backdrop-filter: blur(20px);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            overflow-y: auto;
+        }
+
+        .panel-section-title {
+            font-family: var(--header-font);
+            font-size: 12px;
+            letter-spacing: 1.5px;
+            opacity: 0.5;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Mode Cards */
+        .mode-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        .cyber-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 6px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s var(--ease-out-quart);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cyber-card:hover {
+            border-color: rgba(0, 243, 255, 0.3);
+            background: rgba(0, 243, 255, 0.05);
+        }
+
+        .cyber-card.active {
+            border-color: var(--neon-cyan);
+            background: rgba(0, 243, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);
+        }
+        
+        .cyber-card.active::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: var(--neon-cyan);
+            box-shadow: 2px 0 10px var(--neon-cyan);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .card-title { font-family: var(--header-font); font-size: 13px; font-weight: 600; color: #fff; }
+        .card-icon { opacity: 0.7; }
+        .card-desc { font-size: 11px; color: rgba(204, 238, 238, 0.5); line-height: 1.4; }
+
+        /* Telemetry Bars */
+        .telemetry-row {
+            margin-bottom: 12px;
+            font-family: var(--hud-font);
+            font-size: 10px;
+        }
+        .t-label-row { display: flex; justify-content: space-between; margin-bottom: 4px; opacity: 0.7; }
+        .t-bar-bg {
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .t-bar-fill {
+            height: 100%;
+            background: var(--neon-cyan);
+            width: 0%;
+            transition: width 0.3s;
+            box-shadow: 0 0 8px var(--neon-cyan);
+        }
+        .fill-warn { background: var(--neon-warn); box-shadow: 0 0 8px var(--neon-warn); }
+        .fill-danger { background: var(--neon-alert); box-shadow: 0 0 8px var(--neon-alert); }
+
+        /* Console Log */
+        .sys-log {
+            flex: 1;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 4px;
+            padding: 12px;
+            font-family: var(--hud-font);
+            font-size: 10px;
+            color: rgba(255,255,255,0.5);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .log-entries {
+            flex: 1;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column-reverse;
+        }
+        .log-line { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.02); }
+        .log-line span { color: var(--neon-cyan); }
+
+        /* ─── ACTIONS FOOTER (BOTTOM NAV) ────────────────────────────── */
+        .action-bar {
+            grid-column: 1;
+            grid-row: 3;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            border-top: 1px solid var(--glass-border);
+            background: rgba(3, 4, 7, 0.9);
+            justify-content: space-between;
+        }
+
+        /* Buttons */
+        .btn-cyber {
+            background: transparent;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 6px 16px;
+            font-family: var(--header-font);
+            font-size: 11px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 28px;
+        }
+        .btn-cyber:hover:not(:disabled) {
+            background: rgba(0, 243, 255, 0.15);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+        }
+        .btn-cyber:disabled {
+            border-color: rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.2);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        
+        .btn-danger {
+            border-color: var(--neon-alert);
+            color: var(--neon-alert);
+        }
+        .btn-danger:hover:not(:disabled) {
+            background: rgba(255, 42, 109, 0.15);
+            box-shadow: 0 0 15px rgba(255, 42, 109, 0.2);
+        }
+
+        /* Playback Controls (Video Mode) */
+        .video-controls {
+            display: none; /* hidden by default */
+            align-items: center;
+            gap: 16px;
+            flex: 1;
+            margin-left: 24px;
+        }
+        
+        .scrubber-track {
+            flex: 1;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            position: relative;
+            cursor: pointer;
+        }
+        
+        /* Custom Input Range Reset */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            width: 100%;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px; width: 12px;
+            border-radius: 50%;
+            background: var(--neon-cyan);
+            cursor: pointer;
+            margin-top: -4px;
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* ─── SCROLLBAR ──────────────────────────────────────────────── */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.2); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-cyan); }
+    </style>
+</head>
+<body>
+
+    <div class="main-interface">
+        
+        <!-- HEADER -->
+        <header class="hud-header">
+            <div class="brand-lockup">
+                <div class="brand-logo"></div>
+                <div class="brand-text">SENTRA<span style="font-weight:300; opacity:0.7">VISION</span></div>
+            </div>
+            
+            <div class="sys-status">
+                <div class="status-item">
+                    <div id="connDot" class="status-dot"></div>
+                    <span id="connText">DISCONNECTED</span>
+                </div>
+                <!-- <div class="status-item">
+                    <span>CPU:</span> <span id="hdrCpu" style="color:var(--neon-teal)">0%</span>
+                </div> -->
+            </div>
+        </header>
+
+        <!-- VIEWPORT -->
+        <div class="viewport-container" id="liveContainer">
+            <!-- Decorative Corners -->
+            <div class="corner-bracket cb-tl"></div>
+            <div class="corner-bracket cb-tr"></div>
+            <div class="corner-bracket cb-bl"></div>
+            <div class="corner-bracket cb-br"></div>
+
+            <!-- Content -->
+            <img id="videoStream" alt="Live Feed" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+            <canvas id="vCanvas"></canvas>
+            
+            <!-- Drag & Drop Zone -->
+            <div id="uploadZone" ondrop="handleDrop(event)" ondragover="event.preventDefault(); this.classList.add('drag-over');" ondragleave="this.classList.remove('drag-over')">
+                <div style="font-size:32px; color:var(--neon-cyan);">⭳</div>
+                <div>DROP FOOTAGE FOR ANALYSIS</div>
+                <div style="font-size:10px; opacity:0.5; font-family:var(--hud-font);">.MP4 .MOV .AVI</div>
+                <input type="file" id="fileInput" hidden onchange="handleFile(this.files[0])">
+                <button class="btn-cyber" onclick="document.getElementById('fileInput').click()">BROWSE FILES</button>
+            </div>
+
+            <!-- Overlays -->
+            <div class="live-badge" id="recBadge">REC • LIVE</div>
+            
+            <!-- Click/Touch Layer for Autofocus -->
+            <div id="interactionLayer" style="position:absolute; inset:0; z-index:15;" onmousedown="handleViewportClick(event)"></div>
+            <div id="focusRing" class="focus-ring"></div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <aside class="control-panel">
+            
+            <!-- MODES -->
+            <div>
+                <div class="panel-section-title">
+                    <span>VISION PROTOCOLS</span>
+                    <span style="font-size:10px;">V2.4</span>
+                </div>
+                
+                <div class="mode-grid">
+                    <div class="cyber-card active" onclick="setMode('object_detection')" data-mode="object_detection">
+                        <div class="card-header">
+                            <span class="card-title">YOLO DETECT</span>
+                            <span class="card-icon">🎯</span>
+                        </div>
+                        <div class="card-desc">Real-time threat identification and bbox segmentation overlay.</div>
+                    </div>
+
+                    <div class="cyber-card" onclick="setMode('autofocus')" data-mode="autofocus">
+                        <div class="card-header">
+                            <span class="card-title">CINE-FOCUS</span>
+                            <span class="card-icon">🎬</span>
+                        </div>
+                        <div class="card-desc">Depth-aware cinematic rack focus with Gaussian blur simulation.</div>
+                    </div>
+
+                    <div class="cyber-card" onclick="toggleVideoMode()" id="btnVideoMode">
+                        <div class="card-header">
+                            <span class="card-title">POST-PROCESS</span>
+                            <span class="card-icon">🎞</span>
+                        </div>
+                        <div class="card-desc">Ingest and process pre-recorded footage.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TELEMETRY -->
+            <div style="flex-shrink:0;">
+                <div class="panel-section-title">
+                    <span>BIOMETRICS</span>
+                    <span id="objCountBadge" style="color:var(--neon-cyan)">0 OBJ</span>
+                </div>
+
+                <div class="telemetry-row">
+                    <div class="t-label-row"><span>INFERENCE LATENCY</span> <span id="valLat">0ms</span></div>
+                    <div class="t-bar-bg"><div class="t-bar-fill" id="barLat"></div></div>
+                </div>
+
+                <div class="telemetry-row">
+                    <div class="t-label-row"><span>SYSTEM FPS</span> <span id="valFps">0</span></div>
+                    <div class="t-bar-bg"><div class="t-bar-fill" id="barFps"></div></div>
+                </div>
+                
+                <div class="telemetry-row">
+                    <div class="t-label-row"><span>CPU LOAD</span> <span id="valCpu">0%</span></div>
+                    <div class="t-bar-bg"><div class="t-bar-fill" id="barCpu"></div></div>
+                </div>
+            </div>
+            
+            <!-- LOGS -->
+            <div style="flex:1; display:flex; flex-direction:column; min-height:150px;">
+                <div class="panel-section-title"><span>SYSTEM LOG</span></div>
+                <div class="sys-log">
+                    <div class="log-entries" id="consoleLog">
+                        <div class="log-line">System initialized... awaiting input.</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Video Export Panel -->
+            <div id="exportPanel" style="display:none; border-top:1px solid rgba(255,255,255,0.1); padding-top:16px;">
+                <button class="btn-cyber" style="width:100%; justify-content:center;" onclick="vStartExport()">RENDER & EXPORT ➜</button>
+                <div id="exportStatus" style="font-size:10px; margin-top:8px; text-align:center; color:rgba(255,255,255,0.5);"></div>
+            </div>
+
+        </aside>
+
+        <!-- FOOTER ACTIONS -->
+        <footer class="action-bar">
+            <!-- Left: Connection Controls -->
+            <div style="display:flex; gap:12px;">
+                <button id="btnStart" class="btn-cyber" onclick="startVision()">INITIATE</button>
+                <button id="btnStop" class="btn-cyber btn-danger" onclick="stopVision()" disabled>TERMINATE</button>
+            </div>
+
+            <!-- Center: Video Player Controls (Only visible in video mode) -->
+            <div id="playerControls" class="video-controls">
+                <button class="btn-cyber" style="padding:4px 8px;" onclick="vTogglePlay()"><span id="playIcon">▶</span></button>
+                <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+                    <input type="range" id="vSeek" min="0" max="100" value="0" step="1" oninput="vOnSeek(this.value)">
+                </div>
+                <div style="font-family:var(--hud-font); font-size:10px; color:rgba(255,255,255,0.5); width:80px; text-align:right;">
+                    <span id="tCurr">0:00</span> / <span id="tTot">0:00</span>
+                </div>
+            </div>
+
+            <!-- Right: Settings Sliders (Blur/Bias) -->
+            <div id="sliderControls" style="display:none; gap:24px; margin-left:24px;">
+                <div style="width:100px;">
+                    <div style="font-size:9px; margin-bottom:4px; display:flex; justify-content:space-between;">
+                        <span>BLUR</span> <span id="valBlur">85%</span>
+                    </div>
+                    <input type="range" id="blurSlide" min="0" max="100" value="85" oninput="vUpdateSettings()">
+                </div>
+                <div style="width:100px;">
+                    <div style="font-size:9px; margin-bottom:4px; display:flex; justify-content:space-between;">
+                        <span>BIAS</span> <span id="valBias">0</span>
+                    </div>
+                    <input type="range" id="biasSlide" min="-50" max="50" value="0" oninput="vUpdateSettings()">
+                </div>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        // ── STATE ────────────────────────────────────────────────────────────
+        let ws = null;
+        let isConnected = false;
+        let currentMode = 'object_detection';
+        let isVideoMode = false;
+        
+        // Video Upload State
+        let vSessionId = null;
+        let vWs = null;
+        let vTotalFrames = 0;
+        let vCurrentFrame = 0;
+        let vFps = 25;
+        let vPlaying = false;
+        const vCanvas = document.getElementById('vCanvas');
+        const vCtx    = vCanvas.getContext('2d');
+
+        // ── LIVE MODE ────────────────────────────────────────────────────────
+        function startVision() {
+            if(ws) ws.close();
+            ws = new WebSocket('ws://localhost:8000/ws/video');
+            
+            logSystem('Initiating WebSocket handshake...');
+            updateConnStatus('connecting');
+
+            ws.onopen = () => {
+                isConnected = true;
+                updateConnStatus('connected');
+                toggleLiveControls(true);
+                logSystem('Uplink established. Streaming data.');
+                
+                // Restore mode
+                ws.send(JSON.stringify({ type: 'switch_mode', mode: currentMode }));
+            };
+
+            ws.onmessage = (evt) => {
+                const data = JSON.parse(evt.data);
+                if(data.frame) renderLiveFrame(data);
+                if(data.performance) updateTelemetry(data);
+            };
+
+            ws.onclose = () => {
+                isConnected = false;
+                updateConnStatus('disconnected');
+                toggleLiveControls(false);
+                logSystem('Uplink terminated.');
+            };
+        }
+
+        function stopVision() {
+            if(ws) ws.close();
+        }
+
+        function toggleLiveControls(active) {
+            document.getElementById('btnStart').disabled = active;
+            document.getElementById('btnStop').disabled = !active;
+            document.getElementById('recBadge').className = active ? 'live-badge show-rec' : 'live-badge';
+        }
+
+        function renderLiveFrame(data) {
+            const img = document.getElementById('videoStream');
+            img.src = 'data:image/jpeg;base64,' + data.frame;
+            document.getElementById('valFps').innerText = data.fps || 0;
+            
+            // Log valuable detections
+            if(data.objects && data.objects.length > 0) {
+                 // Throttle logs slightly to avoid spam
+                 if(Math.random() > 0.9) { 
+                     logSystem(`Detected: ${data.objects[0].class} (${Math.round(data.objects[0].confidence*100)}%)`);
+                 }
+            }
+        }
+
+        function updateTelemetry(data) {
+            document.getElementById('objCountBadge').innerText = (data.detections || 0) + ' OBJ';
+            document.getElementById('valLat').innerText = (data.inference_time || 0) + 'ms';
+            
+            const perf = data.performance;
+            
+            // Inference Latency Bar (scale 0-100ms)
+            const latPct = Math.min((data.inference_time / 100) * 100, 100);
+            document.getElementById('barLat').style.width = latPct + '%';
+            
+            // FPS Bar (scale 0-60)
+            const fpsPct = Math.min((perf.fps.current / 60) * 100, 100);
+            document.getElementById('barFps').style.width = fpsPct + '%';
+            
+            // CPU Bar
+            document.getElementById('valCpu').innerText = perf.system.cpu + '%';
+            document.getElementById('barCpu').style.width = perf.system.cpu + '%';
+            if(perf.system.cpu > 80) document.getElementById('barCpu').classList.add('fill-danger');
+            else document.getElementById('barCpu').classList.remove('fill-danger');
+        }
+
+        function updateConnStatus(status) {
+            const dot = document.getElementById('connDot');
+            const txt = document.getElementById('connText');
+            
+            dot.className = 'status-dot';
+            if(status === 'connected') {
+                dot.classList.add('active');
+                txt.innerText = 'ONLINE';
+                txt.style.color = 'var(--neon-success)';
+            } else if (status === 'connecting') {
+                dot.classList.add('warning');
+                txt.innerText = 'CONNECTING...';
+                txt.style.color = 'var(--neon-warn)';
+            } else {
+                txt.innerText = 'OFFLINE';
+                txt.style.color = 'inherit';
+            }
+        }
+
+        function setMode(mode) {
+            if(isVideoMode) return; // Don't switch if in video upload mode
+
+            currentMode = mode;
+            logSystem(`Protocol switched: ${mode.toUpperCase()}`);
+            
+            // Update UI Cards
+            document.querySelectorAll('.cyber-card').forEach(el => el.classList.remove('active'));
+            document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+            
+            // Send to backend
+            if(ws && isConnected) {
+                ws.send(JSON.stringify({ type: 'switch_mode', mode: mode }));
+            }
+            
+            // Show sliders?
+            const showSliders = (mode === 'autofocus');
+            document.getElementById('sliderControls').style.display = showSliders ? 'flex' : 'none';
+        }
+
+        // ── AUTOFOCUS INTERACTION ────────────────────────────────────────────
+        function handleViewportClick(e) {
+            // Works for both Live and Video mode if configured right
+            const rect = e.target.getBoundingClientRect();
+            const xPct = (e.clientX - rect.left) / rect.width;
+            const yPct = (e.clientY - rect.top) / rect.height;
+
+            // Visual Feedback
+            const ring = document.getElementById('focusRing');
+            ring.style.display = 'block';
+            ring.style.left = (e.clientX - rect.left + 24) + 'px'; // +24 for margin offset if needed, but here overlay is exact
+            ring.style.top = (e.clientY - rect.top + 24) + 'px';
+            ring.style.left = e.clientX + 'px'; // Actually use page coords for fixed elements? NO, parent is relative?
+            // The ring is inside viewport-container which is relative.
+            // But the click is on interactionLayer.
+            // Let's position relative to container
+            ring.style.left = (e.clientX - document.getElementById('liveContainer').getBoundingClientRect().left) + 'px';
+            ring.style.top = (e.clientY - document.getElementById('liveContainer').getBoundingClientRect().top) + 'px';
+            
+            ring.style.animation = 'none';
+            ring.offsetHeight; 
+            ring.style.animation = 'ping 1s cubic-bezier(0, 0, 0.2, 1)';
+            
+            if(isVideoMode && vWs) {
+                // Video Mode Click
+                 const fx = Math.round(xPct * vCanvas.width);
+                 const fy = Math.round(yPct * vCanvas.height);
+                 vWs.send(JSON.stringify({ type: 'video_click', x: fx, y: fy, frame: vCurrentFrame }));
+                 logSystem(`Focus point set: ${fx},${fy}`);
+            } else if (ws && isConnected && currentMode === 'autofocus') {
+                // Live Mode Click
+                ws.send(JSON.stringify({ 
+                    type: 'autofocus_click', 
+                    x: Math.round(xPct * 640), 
+                    y: Math.round(yPct * 480) 
+                }));
+            }
+        }
+
+        // ── VIDEO UPLOAD MODE ────────────────────────────────────────────────
+        function toggleVideoMode() {
+            if(isVideoMode) {
+                // EXIT
+                isVideoMode = false;
+                document.getElementById('videoStream').style.display = 'block';
+                document.getElementById('vCanvas').style.display = 'none';
+                document.getElementById('uploadZone').classList.remove('active-mode');
+                
+                document.getElementById('playerControls').style.display = 'none';
+                document.getElementById('exportPanel').style.display = 'none';
+                document.getElementById('sliderControls').style.display = 'none';
+                
+                // Reset card
+                document.querySelectorAll('.cyber-card').forEach(el => el.classList.remove('active'));
+                setMode('object_detection'); // Default back
+                
+                if(vWs) vWs.close();
+
+            } else {
+                // ENTER
+                if(ws) ws.close(); // Close live connection
+                
+                isVideoMode = true;
+                document.getElementById('videoStream').style.display = 'none';
+                document.getElementById('vCanvas').style.display = 'block'; // Or none until upload
+                document.getElementById('uploadZone').classList.add('active-mode');
+
+                document.getElementById('playerControls').style.display = 'flex';
+                document.getElementById('sliderControls').style.display = 'flex';
+                document.getElementById('exportPanel').style.display = 'block';
+
+                document.querySelectorAll('.cyber-card').forEach(el => el.classList.remove('active'));
+                document.getElementById('btnVideoMode').classList.add('active');
+            }
+        }
+
+        async function handleFile(file) {
+            if(!file) return;
+            logSystem(`Uploading: ${file.name}`);
+
+            const fd = new FormData(); fd.append('file', file);
+            
+            try {
+                const r = await fetch('http://localhost:8000/video/upload', {method:'POST', body:fd});
+                const d = await r.json();
+                
+                vSessionId = d.session_id;
+                vTotalFrames = d.metadata.frame_count;
+                vFps = d.metadata.fps;
+                
+                // Hide drop zone
+                document.getElementById('uploadZone').classList.remove('active-mode');
+                vCanvas.style.display = 'block';
+                vCanvas.width = d.metadata.width;
+                vCanvas.height = d.metadata.height;
+                
+                document.getElementById('vSeek').max = vTotalFrames - 1;
+                document.getElementById('tTot').innerText = fmtTime(d.metadata.duration);
+
+                connectVideoWs();
+
+            } catch(e) {
+                logSystem(`Error: ${e.message}`);
+            }
+        }
+        
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('uploadZone').classList.remove('drag-over');
+            handleFile(e.dataTransfer.files[0]);
+        }
+
+        function connectVideoWs() {
+            if(vWs) vWs.close();
+            vWs = new WebSocket(`ws://localhost:8000/ws/video-upload/${vSessionId}`);
+            
+            vWs.onopen = () => {
+                logSystem('Video session ready.');
+                vWs.send(JSON.stringify({ type: 'video_seek', frame: 0 }));
+            };
+            
+            vWs.onmessage = (e) => {
+                const msg = JSON.parse(e.data);
+                if(msg.type === 'video_frame') renderVideoFrame(msg);
+                if(msg.type === 'export_progress') updateExport(msg.progress);
+                if(msg.type === 'export_done') finishExport(msg.url);
+            };
+        }
+
+        function renderVideoFrame(msg) {
+            const img = new Image();
+            img.onload = () => vCtx.drawImage(img, 0, 0, vCanvas.width, vCanvas.height);
+            img.src = 'data:image/jpeg;base64,' + msg.frame;
+            
+            vCurrentFrame = msg.frame_index;
+            document.getElementById('vSeek').value = vCurrentFrame;
+            document.getElementById('tCurr').innerText = fmtTime(vCurrentFrame/vFps);
+        }
+
+        function vTogglePlay() {
+            vPlaying = !vPlaying;
+            document.getElementById('playIcon').innerText = vPlaying ? '⏸' : '▶';
+            vWs.send(JSON.stringify({ type: vPlaying ? 'video_play' : 'video_pause' }));
+        }
+
+        function vOnSeek(val) {
+            vPlaying = false;
+            document.getElementById('playIcon').innerText = '▶';
+            vWs.send(JSON.stringify({ type: 'video_seek', frame: parseInt(val) }));
+        }
+
+        function vUpdateSettings() {
+            const blur = parseInt(document.getElementById('blurSlide').value) / 100;
+            const bias = parseInt(document.getElementById('biasSlide').value) / 100;
+            
+            document.getElementById('valBlur').innerText = Math.round(blur*100) + '%';
+            document.getElementById('valBias').innerText = bias;
+
+            vWs.send(JSON.stringify({
+                type: 'video_settings',
+                blur_strength: blur,
+                depth_bias: bias
+            }));
+        }
+
+        // Export
+        function vStartExport() {
+            logSystem("Starting render job...");
+            document.getElementById('exportStatus').innerText = "Hold on tight...";
+            vWs.send(JSON.stringify({ type: 'video_export' }));
+        }
+        
+        function updateExport(pct) {
+            document.getElementById('exportStatus').innerText = `Rendering: ${pct}%`;
+        }
+        
+        function finishExport(url) {
+            document.getElementById('exportStatus').innerHTML = `<a href="http://localhost:8000${url}" target="_blank" style="color:var(--neon-success); text-decoration:none; border-bottom:1px solid var(--neon-success);">DOWNLOAD RENDER</a>`;
+            logSystem("Render complete.");
+        }
+
+        // Utils
+        function fmtTime(s) {
+            const m = Math.floor(s/60);
+            const sec = Math.floor(s%60).toString().padStart(2, '0');
+            return `${m}:${sec}`;
+        }
+
+        function logSystem(msg) {
+            const log = document.getElementById('consoleLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-line';
+            // Add timestamp
+            const time = new Date().toLocaleTimeString('en-US', {hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
+            entry.innerHTML = `<span style="opacity:0.5">[${time}]</span> ${msg}`;
+            log.prepend(entry);
+            if(log.children.length > 20) log.lastChild.remove();
+        }
+
+        // Add some CSS keyframes via JS or reuse existing
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes ping {
+                0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+                100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+
+    </script>
+</body>
+</html>
